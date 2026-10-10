@@ -1,0 +1,11 @@
+# IDEA
+.idea/
+*.iml
+
+# 环境变量
+.env
+
+# Python
+__pycache__/
+*.pyc
+
