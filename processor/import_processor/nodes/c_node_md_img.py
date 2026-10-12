@@ -10,6 +10,7 @@ class NodeMDImg(BaseNode):
     name = "node_md_img"
 
     def process(self, state: ImportGraphState):
+        print("node_md_img...图片处理节点")
 
 
         return state

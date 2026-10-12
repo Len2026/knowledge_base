@@ -10,6 +10,6 @@ class NodeBGEEmbedding(BaseNode):
     name = "node_bge_embedding"
 
     def process(self, state: ImportGraphState):
-
+        print("node_item_name_recognition...向量化节点")
 
         return state

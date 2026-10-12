@@ -10,6 +10,6 @@ class NodeItemNameRecognition(BaseNode):
     name = "node_item_name_recognition"
 
     def process(self, state: ImportGraphState):
-
+        print("node_item_name_recognition...主体名称识别节点")
 
         return state

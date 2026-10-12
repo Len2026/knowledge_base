@@ -52,8 +52,12 @@ class KBImportWorkflow:
     #定义路由方法，路由方法为工具不依赖类也可以不依赖实例，所以写成静态方法
     def route_after_entry(state:ImportGraphState):# ->Literal["b_node_pdf_to_md","c_node_md_img",END]
         """路由：决定去b或c或END"""
-
-        pass
+        if state.get("is_md_read_enabled"):
+            return "c_node_md_img"
+        elif state.get("is_pdf_read_enabled"):
+            return "b_node_pdf_to_md"
+        else:
+            return END
 
     def build_graph(self):
         """实例方法，加@classmethod为类方法"""
@@ -72,16 +76,23 @@ class KBImportWorkflow:
 
         #注册边
         #graph.add_edge(START,"a_node_entry")
-        graph.set_entry_point("a_node_entry")
+        graph.set_entry_point("a_node_entry",)
         #graph.add_conditional_edges路由边，self.方法别名
 
         graph.add_conditional_edges("a_node_entry",
                                     self.route_after_entry,
-                                    {"b_node_pdf_to_md","c_node_md_img",END})
+                                    {"b_node_pdf_to_md":"b_node_pdf_to_md","c_node_md_img":"c_node_md_img",
+                                     END:END})
         """a节点执行结束后，调路由方法，根据路由方法的执行结果来选择去b或c或END"""
 
+        graph.add_edge("b_node_pdf_to_md", "c_node_md_img")
+        graph.add_edge("c_node_md_img", "d_node_document_split")
+        graph.add_edge("d_node_document_split", "e_node_item_name_recognition")
+        graph.add_edge("e_node_item_name_recognition", "f_node_bge_embedding")
+        graph.add_edge("f_node_bge_embedding", "g_node_import_milvus")
 
-        graph_compile = graph.get_compile()
+
+        graph_compile = graph.get.compile()
         return graph_compile
 
 
