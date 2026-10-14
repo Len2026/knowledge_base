@@ -99,7 +99,9 @@ class KBImportWorkflow:
 
 if __name__ == "__main__":
     """初始化state"""
-    import_state = {"import_file_path":"E:/hak180产品安全手册.pdf"}
+    import_state = {"import_file_path":"D:\尚硅谷\LLM-v1.0.0.pdf",
+                    "file_dir": r"D:\尚硅谷"
+                    }
     import_graph = KBImportWorkflow()
 
     #流式输出，返回生成器，需要循环迭代生成器拿结果
