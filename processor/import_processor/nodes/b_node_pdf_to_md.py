@@ -204,7 +204,7 @@ class NodePDFToMD(BaseNode):
 
 if __name__ == "__main__":
     init_state = {
-        "pdf_path": "E:\\hak180产品安全手册.pdf",
+        "pdf_path": "D:\尚硅谷\LLM-v1.0.0.pdf",
         "file_dir": r"E:\\output",
     }
 
