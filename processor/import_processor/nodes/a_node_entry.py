@@ -58,6 +58,6 @@ class NodeEntry(BaseNode):
         #str(import_file_path_obj)   str     "E:\\AI\\test.md"
 
         state["file_title"] = import_file_path_obj.name
-        state["file_dir"] = r"E:\\output" # 创建出目录：测试节点产出物
+        #state["file_dir"] = r"E:\\output" # 创建出目录：测试节点产出物
         # 第六步：返回更新后的工作流状态
         return state#注意输出限制
