@@ -111,7 +111,7 @@
         和上一问呼应一下：这两个都是必填字段，真缺了就说明返回坏了，
         所以这里用 ["..."] 而不是 .get() 是对的，缺了直接 KeyError 报错。
 
-五
+五：
     拼接路径
     output_dir_obj / f"{pdf_stem}_result.zip"
     # ↓ 先看左边是什么类型：Path 对象
@@ -122,11 +122,11 @@
 
     同一个 /，结果做什么完全由左边对象的类型决定：
     10 / 2                    # 左边是 int → 做除法，得到 5
-    Path("E:\\output") / "a"  # 左边是 Path → 做拼接，得到 E:\output\a
+    Path("E:\\output") / "a"  # 左边是 Path → 做拼接，得到 E:\\output\a
     "E:\\output" / "a"        # 左边是 str → str 没定义这个方法，直接 TypeError
 
 
-六
+六：
     with zipfile.ZipFile(zip_save_path, "r") as zip_file_obj:   #压缩包对象，"r"只读打开
         zip_file_obj.extractall(extract_target_dir)
         print("解压完成...")
@@ -160,6 +160,7 @@ class NodePDFToMD(BaseNode):
 
 
     #预期 state 符合 ImportGraphState 所描述的数据结构
+
     def process(self, state: ImportGraphState):
         print("node_pdf_to_md...pdf文档转md文档...")
 
@@ -181,12 +182,13 @@ class NodePDFToMD(BaseNode):
             md_content = f.read()
 
         #5更新state全局状态
-        state["md_content"] = None
+        state["md_content"] = md_content
         state["md_path"] = md_path
 
         return state
 
-    def _step_1_validate_paths(self, state: ImportGraphState):
+    @staticmethod
+    def _step_1_validate_paths(state: ImportGraphState):
         print("_step_1_validate_paths...")
         pdf_path = state.get("pdf_path")
         if not pdf_path:
@@ -309,7 +311,6 @@ class NodePDFToMD(BaseNode):
             else:
                 self.logger.info(f"【任务轮询】处理中... 已耗时{int(cost_time)}s，状态：{extract_state}， batch_id：{batch_id}")
                 time.sleep(pull_interval)
-        pass
 
 
     def _step_3_download_and_extract(self,zip_url,output_dir_obj,pdf_stem):
@@ -340,23 +341,28 @@ class NodePDFToMD(BaseNode):
         print("解压完成...")
 
         # 4 重命名
-        target_md_file = extract_target_dir / "full.md" # # → E:\output\LLM-v1.0.0\full.md
+        target_md_file = extract_target_dir / "full.md" # → E:\output\LLM-v1.0.0\full.md
         new_md_path = target_md_file.with_name(f"{pdf_stem}.md")    # → E:\output\LLM-v1.0.0\LLM-v1.0.0.md
-        target_md_file.rename(new_md_path)
-        self.logger.info(f"【MD重命名】重命名成功，文件名：{pdf_stem}.md")
+        """with_name() 只换路径的最后一截,也就是文件名,目录不变.这一行只是算出一个新 Path 对象,磁盘上的文件还没动."""
+        target_md_file.rename(new_md_path)  #target_md_file.replace(new_md_path)
+        """
+        操作系统层面把 full.md 改名为 LLM-v1.0.0.md。内容一个字节都不变，原来的 full.md 这个路径随之不存在了。
+        它的返回值本来是一个新的 Path，但代码没用变量去接，因为要用的路径前面已经算好在 new_md_path 里了。
+        """
+        self.logger.info(f"【MD重命名】重命名成功,文件名：{pdf_stem}.md")
 
-        return str(new_md_path.absolute())
+        return str(new_md_path.absolute())  # absolute() 把它补成绝对路径
 
-if __name__ == "__main__":
-    init_state = {
-        "pdf_path": "D:\\LLM-v1.0.0.pdf",
-        "file_dir": r"E:\\output"
-    }
-
-    node = NodePDFToMD()
-    # response = node.process(init_state)
-    response = node(init_state)
-    print(response)
+# if __name__ == "__main__":
+#     init_state = {
+#         "pdf_path": "D:\\LLM-v1.0.0.pdf",
+#         "file_dir": r"E:\\output"
+#     }
+#
+#     node = NodePDFToMD()
+#     # response = node.process(init_state)
+#     response = node(init_state)
+#     print(response)
 
 
 

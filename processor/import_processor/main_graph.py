@@ -1,5 +1,5 @@
 from langgraph.graph import StateGraph
-from langgraph.constants import END,START
+from langgraph.constants import END
 
 from processor.import_processor.nodes.a_node_entry import NodeEntry
 from processor.import_processor.nodes.b_node_pdf_to_md import NodePDFToMD
@@ -25,16 +25,14 @@ class KBImportWorkflow:
         if stream:
             #"""流式模式：返回迭代器，外部for循环读取每一步输出"""
             return self.graph.stream(state,stream_mode="values")
-            """
-            .graph调用的是属性实际运行的是方法,.stream调用langgraph的stream方法
-            values,返回图的全量数据，每一个执行后，流式输出完整的状态
-            stream()`：LangGraph 编译图自带的实例方法，不是 Python 内置函数
-            调用：`编译后的图对象.stream(状态, stream_mode="values")`
-            stream()作用，"values"、"updates"、"custom"、"messages"、"debug"
-            作用：流式迭代输出图每一步执行后的状态，返回生成器。
-            stream_mode="values"：每跑完一个节点，就把当前完整 state 状态返回出来。
-            适合前端实时输出、打字机效果（问答一句一句往外蹦文字）。
-            """
+            # .graph调用的是属性实际运行的是方法,.stream调用langgraph的stream方法
+            # values,返回图的全量数据，每一个执行后，流式输出完整的状态
+            # stream()`：LangGraph 编译图自带的实例方法，不是 Python 内置函数
+            # 调用：`编译后的图对象.stream(状态, stream_mode="values")`
+            # stream()作用，"values"、"updates"、"custom"、"messages"、"debug"
+            # 作用：流式迭代输出图每一步执行后的状态，返回生成器。
+            # stream_mode="values"：每跑完一个节点，就把当前完整 state 状态返回出来。
+            # 适合前端实时输出、打字机效果（问答一句一句往外蹦文字）。
         else:
             #"""非流式：同步执行整张图，全部跑完，一次性返回最终状态,返回state字典"""
             return self.graph.invoke(state)
@@ -61,7 +59,7 @@ class KBImportWorkflow:
             return "b_node_pdf_to_md"
         else:
             return END
-
+    # @classmethod
     def build_graph(self):
         """实例方法，加@classmethod为类方法"""
         print("创建图...")
@@ -99,7 +97,7 @@ class KBImportWorkflow:
 
 if __name__ == "__main__":
     """初始化state"""
-    import_state = {"import_file_path":"D:\尚硅谷\LLM-v1.0.0.pdf",
+    import_state = {"import_file_path":"D:\\尚硅谷\\LLM-v1.0.0.pdf",
                     "file_dir": r"D:\尚硅谷"
                     }
     import_graph = KBImportWorkflow()
