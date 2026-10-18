@@ -15,7 +15,7 @@ try:
     if not minio_client.bucket_exists(minio_config.bucket_name):
         minio_client.make_bucket(minio_config.bucket_name)
 
-    policy = {
+    policy = {  # 策略协议
         "Version": "2012-10-17",
         "Statement": [
             {
