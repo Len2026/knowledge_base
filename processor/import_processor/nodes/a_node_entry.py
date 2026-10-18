@@ -56,6 +56,11 @@ class NodeEntry(BaseNode):
         #import_file_path       str     "E:/AI/test.md"
         #import_file_path_obj        Path    路径对象
         #str(import_file_path_obj)   str     "E:\\AI\\test.md"
+        # p = Path("E:/AI/test.md")
+        # p.name  # test.md  文件名+后缀
+        # p.stem  # test     纯文件名，无后缀
+        # p.suffix  # .md      文件后缀
+        # p.parent  # E:\AI    所在目录
 
         state["file_title"] = import_file_path_obj.name
         #state["file_dir"] = r"E:\\output" # 创建出目录：测试节点产出物
