@@ -5,7 +5,7 @@ from processor.import_processor.nodes.a_node_entry import NodeEntry
 from processor.import_processor.nodes.b_node_pdf_to_md import NodePDFToMD
 from processor.import_processor.nodes.c_node_md_img import NodeMDImg
 from processor.import_processor.nodes.d_node_document_split import NodeDocumentSplit
-from processor.import_processor.nodes.e_ode_item_name_recognition import NodeItemNameRecognition
+from processor.import_processor.nodes.e_node_item_name_recognition import NodeItemNameRecognition
 from processor.import_processor.nodes.f_node_bge_embedding import NodeBGEEmbedding
 from processor.import_processor.nodes.g_node_import_milvus import NodeImportMilvus
 from processor.import_processor.state import ImportGraphState
