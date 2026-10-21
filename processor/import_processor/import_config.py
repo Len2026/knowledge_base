@@ -2,6 +2,9 @@
 导入流程配置管理模块
 
 集中管理所有配置项，支持环境变量覆盖
+
+一
+    写在 class 内部,想用cls,需要@classmethod
 """
 
 from dataclasses import dataclass, field
@@ -89,7 +92,7 @@ class ImportConfig:
         """从环境变量加载配置"""
         return cls()
 
-    # http://192.168.200.130:9000/
+    # http://192.168.10.150:9000/
     def get_minio_base_url(self):
         base_protocol = "https://" if self.minio_secure else "http://"
         return base_protocol + f"{self.minio_endpoint}"
