@@ -166,7 +166,7 @@ class NodePDFToMD(BaseNode):
 
         #1 检查路径参数是否非空，pdf_path,file_dir
         pdf_path_obj,output_dir_obj = self._step_1_validate_paths(state)
-        "根据step_1返回值按顺序赋值"
+        # "根据step_1返回值按顺序赋值"
 
         #2 上传mineru，轮询结果（下载地址）
         zip_url = self._step_2_upload_and_pull(pdf_path_obj)
@@ -188,7 +188,7 @@ class NodePDFToMD(BaseNode):
         return state
 
     # @staticmethod
-    def _step_1_validate_paths(state: ImportGraphState):
+    def _step_1_validate_paths(self,state: ImportGraphState):
         print("_step_1_validate_paths...")
         pdf_path = state.get("pdf_path")
         if not pdf_path:
@@ -355,8 +355,8 @@ class NodePDFToMD(BaseNode):
 
 if __name__ == "__main__":
     init_state = {
-        "pdf_path": "E:\\掌柜智库课件0820\\2.资料\\04-设备手册汇总\\doc\\hak180产品安全手册.pdf",
-        "file_dir": r"E:\\output"
+        "pdf_path": r"E:\掌柜智库课件0820\2.资料\04-设备手册汇总\doc\hak180产品安全手册.pdf",
+        "file_dir": r"E:\output"
     }
 
     node = NodePDFToMD()
