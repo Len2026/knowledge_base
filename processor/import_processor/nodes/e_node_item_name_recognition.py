@@ -14,6 +14,7 @@
 # ============================================================
 
 import json  # 【定义】导入 json 模块；本文件只在最下面 __main__ 单测里用：把读到的 *_chunks.json 文本转回 Python 列表
+from pathlib import Path
 from typing import List, Dict
 
 from langchain_core.messages import SystemMessage, HumanMessage  # 【定义】两种消息对象：SystemMessage=给模型定规则/角色的那条，HumanMessage=这一轮真正问模型的话；步骤3 组装消息时用
@@ -48,7 +49,7 @@ class NodeItemNameRecognition(BaseNode):
 
         # 步骤2：构建大模型识别的上下文
         context = self._step_2_build_context(chunks)    # 【运行第3步】跳去 _step_2：只取前 k 个 chunk 的「标题+内容」拼成一段有限长度的文本，给步骤3 的模型当识别依据
-        print(context)                                # 被注释掉的调试行：想看拼好的上下文长什么样时才取消注释，正式跑保持注释免得刷屏
+        # print(context)                                # 被注释掉的调试行：想看拼好的上下文长什么样时才取消注释，正式跑保持注释免得刷屏
 
         # 步骤3：调用大模型识别商品名称
         item_name = self._step_3_call_llm(file_title, context)    # 【运行第4步】跳去 _step_3：把 file_title + context 一起喂模型，拿回一个纯字符串 item_name；模型认不出时里面会兜底用 file_title 顶替，所以拿回来的 item_name 保证非空
@@ -59,7 +60,15 @@ class NodeItemNameRecognition(BaseNode):
         # chunks = state.get("chunks")  # 【运行第7步】再从 state 里取一次 chunks；和上面那个 chunks 是同一个列表，值没有变化，这行属于保险式重取，删掉也不影响结果
         for chunk in chunks:
             print(chunk)
-
+        # path = Path(state.get("md_path")).parent / f'{state.get("file_title")}_new_chunks.json'
+        # with open(path, "w", encoding="utf-8") as f:
+        #     json.dump(
+        #         chunks,
+        #         f,
+        #         ensure_ascii=False,
+        #         indent=2,
+        #     )
+        #
         # 步骤5：为商品名称生成稠密/稀疏向量
         dense_vector, sparse_vector = self._step_5_generate_vectors(item_name)  # 【运行第8步】跳去 _step_5：只给 item_name 这一个字符串向量化（不是给 chunks 向量化，那是 f 节点的事）；返回两个值：dense_vector=稠密向量（1024 个浮点数的列表）、sparse_vector=稀疏向量（{词编号: 权重} 的字典）
         print("dense_vector的维度:",len(dense_vector))  # 【运行第9步】打印稠密向量长度核对维度；BGE-M3 正常应为 1024，若打印的不是 1024，说明模型路径/配置不对

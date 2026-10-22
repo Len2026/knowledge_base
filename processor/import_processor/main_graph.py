@@ -98,8 +98,8 @@ class KBImportWorkflow:
 if __name__ == "__main__":
     """初始化state"""
     import_state = {
-        "import_file_path":"D:\\尚硅谷\\LLM-v1.0.0.pdf"
-        ,"file_dir": r"D:\尚硅谷"
+        "import_file_path":r""
+        ,"file_dir": r""
     }
     import_graph = KBImportWorkflow()
 
