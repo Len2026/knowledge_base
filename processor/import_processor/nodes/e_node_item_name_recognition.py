@@ -14,7 +14,6 @@
 # ============================================================
 
 import json  # 【定义】导入 json 模块；本文件只在最下面 __main__ 单测里用：把读到的 *_chunks.json 文本转回 Python 列表
-from pathlib import Path  # 【定义】导入 Path；本文件目前只在 process() 里一段被注释掉的备份代码里出现，正文逻辑没有真正用到它
 from typing import List, Dict
 
 from langchain_core.messages import SystemMessage, HumanMessage  # 【定义】两种消息对象：SystemMessage=给模型定规则/角色的那条，HumanMessage=这一轮真正问模型的话；步骤3 组装消息时用
@@ -49,7 +48,7 @@ class NodeItemNameRecognition(BaseNode):
 
         # 步骤2：构建大模型识别的上下文
         context = self._step_2_build_context(chunks)    # 【运行第3步】跳去 _step_2：只取前 k 个 chunk 的「标题+内容」拼成一段有限长度的文本，给步骤3 的模型当识别依据
-        # print(context)                                # 被注释掉的调试行：想看拼好的上下文长什么样时才取消注释，正式跑保持注释免得刷屏
+        print(context)                                # 被注释掉的调试行：想看拼好的上下文长什么样时才取消注释，正式跑保持注释免得刷屏
 
         # 步骤3：调用大模型识别商品名称
         item_name = self._step_3_call_llm(file_title, context)    # 【运行第4步】跳去 _step_3：把 file_title + context 一起喂模型，拿回一个纯字符串 item_name；模型认不出时里面会兜底用 file_title 顶替，所以拿回来的 item_name 保证非空
@@ -60,16 +59,6 @@ class NodeItemNameRecognition(BaseNode):
         # chunks = state.get("chunks")  # 【运行第7步】再从 state 里取一次 chunks；和上面那个 chunks 是同一个列表，值没有变化，这行属于保险式重取，删掉也不影响结果
         for chunk in chunks:
             print(chunk)
-        # 下面这一整段是被注释掉的调试备份：把回填后的 chunks 落盘成 *_new_chunks.json，方便肉眼检查
-        # 和 d 不同：d 的 _step_6_backup 是正式步骤、真写文件；这里整段带 # 号，不取消注释就一行都不会跑
-        # path = Path(state.get("md_path")).parent / f'{state.get("file_title")}_new_chunks.json'
-        # with open(path, "w", encoding="utf-8") as f:
-        #     json.dump(
-        #         chunks,
-        #         f,
-        #         ensure_ascii=False,
-        #         indent=2,
-        #     )
 
         # 步骤5：为商品名称生成稠密/稀疏向量
         dense_vector, sparse_vector = self._step_5_generate_vectors(item_name)  # 【运行第8步】跳去 _step_5：只给 item_name 这一个字符串向量化（不是给 chunks 向量化，那是 f 节点的事）；返回两个值：dense_vector=稠密向量（1024 个浮点数的列表）、sparse_vector=稀疏向量（{词编号: 权重} 的字典）
@@ -175,14 +164,14 @@ class NodeItemNameRecognition(BaseNode):
             item_name = state.get("file_title")  # 把局部变量 item_name 改成文件名顶替；注意它只改了这个函数里的局部变量，并没有改 process 手里的那个 item_name，process 后面步骤5、6 用的还是原来的值——不过在正常流程里 item_name 经过步骤3 的兜底已经保证非空、chunks 也被步骤1 保证非空，所以这个分支正常跑时根本不会进
         for chunk in chunks:  # 逐个遍历每一个切片字典；如果 chunks 是空列表，这一轮一次都不会进；如果 chunks 是 None，这里会直接报错，所以本函数默认它已经是步骤1 校验过的列表
             chunk["item_name"] = item_name  # 原地修改:给当前这个 chunk 字典新增（或覆盖）一个 "item_name" 键;因为 chunk 和 state["chunks"] 里的是同一个字典对象，所以不用赋值回 state，state 里会同步看到——这正是本步不用写 state["chunks"] = chunks 的原因
-        return state  # 把 state 返回；但 process 那边并没有接这个返回值，本步真正生效靠的是上面对 chunk 字典的原地修改，不是这个 return chunk是step_1的chunks拿出来的,chunks来自state
+        return state  # 把 state 返回;但 process 那边并没有接这个返回值,本步真正生效靠的是上面对 chunk 字典的原地修改，不是这个 return chunk是step_1的chunks拿出来的,chunks来自state
 
     def _step_5_generate_vectors(self, item_name):
-        # 【定义】步骤5：把 item_name 这一个字符串送进 BGE-M3，生成一对向量；本步只管向量，不管存储
+        # 【定义】步骤5:把 item_name 这一个字符串送进 BGE-M3,生成一对向量；本步只管向量，不管存储
         embeddings = generate_embeddings([item_name])  # 注意入参要包成列表 [item_name]：这个函数是按「一批文本」设计的，一次能传很多条，这里只传一条；返回的 embeddings 是一个 dict，里面有 "dense" 和 "sparse" 两个键，各自是一个列表，列表长度和传入的文本条数相同（这里就是 1）
         dense = embeddings["dense"][0]      # 取稠密向量的第 0 个，也就是唯一的那一条：一个长度 1024 的浮点数列表
         sparse = embeddings["sparse"][0]    # 取稀疏向量的第 0 个：一个 {词编号: 权重} 的字典，只有出现的词才有值，没出现的词默认是 0、所以不存
-        return dense, sparse  # 打包成元组返回给 process，process 那边用 dense_vector, sparse_vector = ... 拆开接
+        return dense, sparse  # 打包成元组返回给 process,process 那边用 dense_vector, sparse_vector = ... 拆开接
 
     def _step_6_save_to_milvus(self, state, file_title: str, item_name: str, dense_vector, sparse_vector):
         # 【定义】步骤6：把 item_name 这一条记录存进 Milvus 的 item_name 专用集合，并顺手把 state["item_name"] 补上
@@ -198,68 +187,68 @@ class NodeItemNameRecognition(BaseNode):
         client = get_milvus_client()  # 取 Milvus 客户端（工具函数里是单例，整个进程共用一个连接，不要自己新建）
 
         # 2 声明字段schema
-        # schema 是「这张表长什么样」的说明书：有哪些字段、每个字段什么类型；这里每次调用都会重新声明一遍，但只有下面第 4 小步真的建表时才会用上，集合已经存在时这份 schema 声明了也不会生效
+        # schema 是「这张表长什么样」的说明书:有哪些字段、每个字段什么类型:这里每次调用都会重新声明一遍,但只有下面第 4 小步真的建表时才会用上,集合已经存在时这份 schema 声明了也不会生效
         schema = client.create_schema(auto_id=True, enable_dynamic_field=True)  # 建一个空 schema：auto_id=True 是主键由 Milvus 自动生成；enable_dynamic_field=True 是允许插入时带 schema 里没声明的额外字段
-        schema.add_field(field_name="pk", datatype=DataType.INT64, is_primary=True, auto_id=True)  # 主键字段 pk：64 位整数，is_primary=True 声明它是主键，auto_id=True 不用自己给值、插入时自动生成
-        schema.add_field(field_name="file_title", datatype=DataType.VARCHAR, max_length=100)  # 文件名字段：变长字符串，最长 100；注意超长会插入失败，文件名很长时要留意这一条
-        schema.add_field(field_name="item_name", datatype=DataType.VARCHAR, max_length=100)  # 主体名字段：同样最长 100；模型认出的名字若超过 100 个字符，插入这一步会失败
-        schema.add_field(field_name="dense_vector", datatype=DataType.FLOAT_VECTOR, dim=1024)  # 稠密向量字段：dim=1024 必须和 BGE-M3 输出的维度对齐，步骤5 那边 print 的 len(dense_vector) 就是用来核对它的
-        schema.add_field(field_name="sparse_vector", datatype=DataType.SPARSE_FLOAT_VECTOR)  # 稀疏向量字段：这种类型不用写 dim，因为它的长度由词表决定、且只存非零项
+        schema.add_field(field_name="pk", datatype=DataType.INT64, is_primary=True, auto_id=True)  # 主键字段 pk：64 位整数,is_primary=True 声明它是主键,auto_id=True 不用自己给值、插入时自动生成
+        schema.add_field(field_name="file_title", datatype=DataType.VARCHAR, max_length=100)  # 文件名字段：变长字符串，最长 100;注意超长会插入失败,文件名很长时要留意这一条
+        schema.add_field(field_name="item_name", datatype=DataType.VARCHAR, max_length=100)  # 主体名字段：同样最长 100;模型认出的名字若超过 100 个字符,插入这一步会失败
+        schema.add_field(field_name="dense_vector", datatype=DataType.FLOAT_VECTOR, dim=1024)  # 稠密向量字段:dim=1024 必须和 BGE-M3 输出的维度对齐,步骤5 那边 print 的 len(dense_vector) 就是用来核对它的
+        schema.add_field(field_name="sparse_vector", datatype=DataType.SPARSE_FLOAT_VECTOR)  # 稀疏向量字段:这种类型不用写 dim,因为它的长度由词表决定、且只存非零项
 
-        # 3 声明索引index,两个字段：稠密和稀疏向量
-        # 索引是「怎么快速检索」的说明书，和 schema 一样，只有建表时才真正用上；两个向量字段各建一个，检索时才能做混合检索
-        index_params = client.prepare_index_params()  # 先建一个空的索引参数容器，下面两条 add_index 往里加
+        # 3 声明索引index,两个字段:稠密和稀疏向量
+        # 索引是「怎么快速检索」的说明书，和 schema 一样,只有建表时才真正用上；两个向量字段各建一个，检索时才能做混合检索
+        index_params = client.prepare_index_params()  # 先建一个空的索引参数容器,下面两条 add_index 往里加
         index_params.add_index(
             field_name="dense_vector",  # 给稠密向量字段建索引
             index_name="dense_vector_index",  # 这个索引的名字
             index_type="IVF_FLAT",  # 检索算法:分组检索（先把向量分组、检索时只在相近的组里找，拿一点精度换速度）
-            metric_type="COSINE",  # 相似度函数：余弦相似度（比方向像不像，值越接近 1 越像）
+            metric_type="COSINE",  # 相似度函数:余弦相似度（比方向像不像,值越接近 1 越像）
             params={"nlist": 128}  # nlist=128 是分组的个数，IVF_FLAT 的专属参数
         )
         index_params.add_index(
             field_name="sparse_vector",  # 给稀疏向量字段建索引
             index_name="sparse_vector_index",  # 这个索引的名字
             index_type="SPARSE_INVERTED_INDEX",  # 检索算法:倒排索引（按词找记录，和搜索引擎找文档的方式一样）
-            metric_type="IP",  # 相似度函数：IP内积值（对应位置相乘再求和，越大越相关）
+            metric_type="IP",  # 相似度函数:IP内积值（对应位置相乘再求和，越大越相关）
             params={
                 "inverted_index_algo": "DAAT_MAXSCORE",  # 逐个检索取最大值
-                "normalize": True,  # 归一化，让IP内积值和COSINE 的量纲可比，这样稠密和稀疏两路结果才能放在一起排序（做混合检索时才对得齐）
-                "quantization": "none"  # 关闭精度压缩：不压数据，精度不打折，但占的空间和检索开销更大
+                "normalize": True,  # 归一化,让IP内积值和COSINE 的量纲可比,这样稠密和稀疏两路结果才能放在一起排序（做混合检索时才对得齐）
+                "quantization": "none"  # 关闭精度压缩:不压数据,精度不打折,但占的空间和检索开销更大
             }
         )
 
         # 4 建表
-        if not client.has_collection(item_name_collection):  # 先问一句集合在不在：在，就整步跳过（上面声明的 schema 和索引都不会再用）；不在，才用它们建
-            client.create_collection(collection_name=item_name_collection, schema=schema, index_params=index_params)  # 真正建表：集合名 + 上面声明好的 schema + 索引，一次给齐，建完表结构就固定了，后面再跑也不会改
+        if not client.has_collection(item_name_collection):  # 先问一句集合在不在：在，就整步跳过（上面声明的 schema 和索引都不会再用）;不在,才用它们建
+            client.create_collection(collection_name=item_name_collection, schema=schema, index_params=index_params)  # 真正建表:集合名 + 上面声明好的 schema + 索引，一次给齐，建完表结构就固定了，后面再跑也不会改
 
         # 5 插入
-        safe_item_name = escape_milvus_string(item_name)  # 先把 item_name 转义出一个安全版本，专门用来拼下面那句过滤表达式，防止名字里带引号时把表达式拼坏或拼出别的含义
-        filter_expr = f"item_name=='{safe_item_name}'"  # 拼出过滤条件字符串，长相就是 item_name=='某个名字'，意思是「item_name 字段等于这个名字的记录」；注意真正存进库的还是没转义的原名，转义只影响这一句表达式
-        client.delete(collection_name=item_name_collection, filter=filter_expr)  # 幂等性删除：先把同名的旧记录删掉，这样同一个文档重复导入多少次，库里都只留一条，不会越插越多；「幂等」就是同一操作重复做、结果和做一次一样
+        safe_item_name = escape_milvus_string(item_name)  # 先把 item_name 转义出一个安全版本,专门用来拼下面那句过滤表达式, 防止名字里带引号时把表达式拼坏或拼出别的含义
+        filter_expr = f"item_name=='{safe_item_name}'"  # 拼出过滤条件字符串,长相就是 item_name=='某个名字'，意思是「item_name 字段等于这个名字的记录」; 注意真正存进库的还是没转义的原名,转义只影响这一句表达式
+        client.delete(collection_name=item_name_collection, filter=filter_expr)  # 幂等性删除:先把同名的旧记录删掉,这样同一个文档重复导入多少次,库里都只留一条,不会越插越多;「幂等」就是同一操作重复做、结果和做一次一样
         data = {"file_title": file_title, "item_name": item_name, "dense_vector": dense_vector,
-                "sparse_vector": sparse_vector}  # 组装要插入的这一条记录：一个字典，键必须和 schema 里的字段名对上；pk 不用给，它是 auto_id 自动生成的
-        insert_result = client.insert(item_name_collection, [data])  # 真正插入：第二个参数要包成列表 [data]，因为 insert 是按「一批记录」设计的，这里一批只有一条；返回值里带着自动生成的主键
-        client.load_collection(item_name_collection)  # 将加入的数据加载到milvus数据库的缓冲区，提高检索速度：不 load 的话，刚插入的数据检索时可能查不到或很慢
+                "sparse_vector": sparse_vector}  # 组装要插入的这一条记录:一个字典,键必须和 schema 里的字段名对上；pk 不用给，它是 auto_id 自动生成的
+        insert_result = client.insert(item_name_collection, [data])  # 真正插入:第二个参数要包成列表 [data]，因为 insert 是按「一批记录」设计的,这里一批只有一条;返回值里带着自动生成的主键
+        client.load_collection(item_name_collection)  # 将加入的数据加载到milvus数据库的缓冲区,提高检索速度;不 load 的话,刚插入的数据检索时可能查不到或很慢
 
         # 6 返回主键
         print(insert_result)  # 把插入结果打出来，里面能看到自动生成的主键 pk，方便核对到底插没插进去
 
-        state["item_name"] = item_name  # 把主体名正式写进 state；本步真正对图生效的就是这一行，靠 dict 原地修改，process 不用接返回值也能在 return state 时带出去
+        state["item_name"] = item_name  # 把主体名正式写进 state;本步真正对图生效的就是这一行，靠 dict 原地修改，process 不用接返回值也能在 return state 时带出去
         return state  # 把 state 返回；和步骤4 一样，process 那边没有接这个返回值
 
 
 if __name__ == "__main__":
     # 【定义】单节点测试入口：只有直接运行这个文件时才进这一段，被图 import 调用时不会跑（和 b、c、d 的 __main__ 是同一个套路）
-    # 它的作用：不跑整张图，单独验 e 这一个节点——喂它 d 落盘的 chunks 文件，看能不能认出 item_name 并存进 Milvus
-    node = NodeItemNameRecognition()  # 【运行第1步】先把节点对象建出来；这一步会走父类 BaseNode 的 __init__，把 config、logger 等准备好
+    # 它的作用：不跑整张图，单独验 e 这一个节点——喂它 d 落盘的 chunks 文件,看能不能认出 item_name 并存进 Milvus
+    node = NodeItemNameRecognition()  # 【运行第1步】先把节点对象建出来；这一步会走父类 BaseNode 的 __init__,把 config、logger 等准备好
     with open(r"E:\output\hak180产品安全手册\hak180产品安全手册_chunks.json", "r", encoding="utf-8") as f:  # 【运行第2步】打开 d 第 6 步备份落盘的 chunks 文件：路径是 F 盘 output 下、hak180 文件夹里的 *_chunks.json；"r" 是只读，encoding="utf-8" 按 utf-8 读才不会中文乱码；with 的意思是这一段结束自动关文件
         chunks_content = f.read()  # 把文件内容一次性全读进来，此时它只是一个 JSON 格式的字符串，还不是 Python 的列表
 
-    init_state = {  # 【运行第3步】手工组装一个假 state，只放 e 真正需要的和顺带要用的键，假装是 d 跑完交过来的
+    init_state = {  # 【运行第3步】手工组装一个假 state,只放 e 真正需要的和顺带要用的键，假装是 d 跑完交过来的
         "chunks": json.loads(chunks_content),  # json.loads 把上面的 JSON 字符串转回 Python 对象，得到装着 chunk 字典的列表，正好对上步骤1 要的 chunks
-        "file_title": "hak180产品安全手册",  # 手工写死文档名，对上步骤1 要的 file_title
+        "file_title": "hak180产品安全手册",  # 手工写死文档名,对上步骤1 要的 file_title
         "md_path": r"E:\output\hak180产品安全手册\hak180产品安全手册_new.md"  # e 的正文逻辑其实用不到 md_path，放它主要是和真实 state 的长相对齐（process 里那段被注释掉的备份代码会用它拼路径）
     }
 
-    response = node(init_state)  # 【运行第4步】真正开跑：node(...) 走父类 __call__ 再转到 process(init_state)，步骤1~6 在这里面全部执行；返回的 state 接到 response 里。注意这一跑是真调模型、真连 Milvus 的：模型会产生调用、步骤6 会真的往 item_name 集合里插一条记录
-    # 这里没有 print(response)：想看最终 state 里 item_name 和每个 chunk 的样子，运行时自己在终端后面加一行 print(response) 即可
+    response = node(init_state)  # 【运行第4步】真正开跑：node(...) 走父类 __call__ 再转到 process(init_state),步骤1~6 在这里面全部执行；返回的 state 接到 response 里。注意这一跑是真调模型、真连 Milvus 的：模型会产生调用、步骤6 会真的往 item_name 集合里插一条记录
+    # 这里没有 print(response):想看最终 state 里 item_name 和每个 chunk 的样子,运行时自己在终端后面加一行 print(response) 即可
