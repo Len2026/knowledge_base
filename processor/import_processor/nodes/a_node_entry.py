@@ -49,6 +49,7 @@ class NodeEntry(BaseNode):
         elif suffix == ".md":
             state["is_pdf_read_enabled"] = False
             state["md_path"] = str(import_file_path_obj)
+
         else:
             raise ValidationError(message=f"不支持的文件格式：{suffix}")
 
@@ -62,7 +63,7 @@ class NodeEntry(BaseNode):
         # p.suffix  # .md      文件后缀
         # p.parent  # E:\AI    所在目录
 
-        state["file_title"] = import_file_path_obj.name
-        #state["file_dir"] = r"E:\\output" # 创建出目录：测试节点产出物
+        state["file_title"] = import_file_path_obj.stem
+        state["file_dir"] = r"E:\output" # 创建出目录：测试节点产出物
         # 第六步：返回更新后的工作流状态
         return state#注意输出限制
