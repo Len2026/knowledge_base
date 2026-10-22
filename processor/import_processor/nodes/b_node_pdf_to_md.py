@@ -170,7 +170,7 @@ class NodePDFToMD(BaseNode):
 
         #2 上传mineru，轮询结果（下载地址）
         zip_url = self._step_2_upload_and_pull(pdf_path_obj)
-        # print(f"下载链接地址:{zip_url}")
+        print(f"下载链接地址:{zip_url}")
 
         #3 下载和解压
         md_path = self._step_3_download_and_extract(zip_url,output_dir_obj,pdf_path_obj.stem)#.stem提取文件名
@@ -187,7 +187,7 @@ class NodePDFToMD(BaseNode):
 
         return state
 
-    @staticmethod
+    # @staticmethod
     def _step_1_validate_paths(state: ImportGraphState):
         print("_step_1_validate_paths...")
         pdf_path = state.get("pdf_path")

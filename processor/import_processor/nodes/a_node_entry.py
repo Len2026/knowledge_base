@@ -47,9 +47,11 @@ class NodeEntry(BaseNode):
             state["is_pdf_read_enabled"] = True
             state["pdf_path"] = str(import_file_path_obj)
         elif suffix == ".md":
-            state["is_pdf_read_enabled"] = False
+            state["is_md_read_enabled"] = True
             state["md_path"] = str(import_file_path_obj)
-
+            with open(import_file_path_obj, 'r', encoding='utf-8') as f:
+                md_content = f.read()
+            state["md_content"] = md_content
         else:
             raise ValidationError(message=f"不支持的文件格式：{suffix}")
 
