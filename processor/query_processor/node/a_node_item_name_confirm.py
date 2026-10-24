@@ -1,14 +1,5 @@
 # ============================================================
 # 检索端 a 节点：NodeItemNameConfirm（商品名称确认节点）——完整版
-# 注释版（按导入端 d、e、f、g 的注释方式写）：只加注释，不改任何一行原逻辑
-#   【定义】= 只是把类/函数定义出来，还没有运行
-#   【运行第几步】= process() 真跑起来时，这一行在第几步被执行
-#
-# 和上一份的区别：上一份你贴的是未完成版（步骤7 空壳、步骤8 没定义、步骤4 清洗没赋值），
-#   这一版四处都补齐了——步骤7 三分支写全、步骤8 有定义且被调、步骤4 清洗赋值回去、
-#   步骤2/3 的实际顺序也换成了「先取历史、再存本句」。
-#   已核对：这一版和老师仓最新版（54706a8）逐字相同，一行不差，以这一版为准，上一份注释版作废。
-#
 # 这个节点在整条链里的位置：检索（查询）端的第一个节点，图入口
 #   （查询图 main_graph.py 里 set_entry_point("node_item_name_confirm")，
 #    它跑完后由 _route_after_name_confirm 看 state["answer"] 决定走向：
@@ -23,7 +14,79 @@
 #   它给后面留下的：state["item_names"]（确认后的标准商品名，没确认时为空列表）、
 #             state["rewritten_query"]（改写问题）、state["answer"]（路由的开关，见上）
 # ============================================================
+"""
+一
+    format
+    用于字符串格式化,支持位置参数、关键字参数、对齐、填充、数值格式化及自定义对象格式化
+    # 默认参数
+    print("Hello {}, your balance is {}.".format("Adam", 230.2346))
+    # 位置参数
+    print("Hello {0}, your balance is {1}.".format("Adam", 230.2346))
+    # 关键词参数
+    print("Hello {name}, your balance is {blc}.".format(name="Adam", blc=230.2346))
+    # 混合参数
+    print("Hello {0}, your balance is {blc}.".format("Adam", blc=230.2346))
 
+    Hello Adam, your balance is 230.2346.
+
+    # 整数参数
+    print("数字:{:d}".format(123))
+        数字: 123
+    # 浮点参数
+    print("浮点数:{:f}".format(123.4567898))
+        浮点数:123.456790
+    # 八进制，二进制和十六进制格式
+    print("bin: {0:b}, oct: {0:o}, hex: {0:x}".format(12))
+        bin: 1100, oct: 14, hex: c
+
+    占位符可以按顺序填充，也可以指定索引：
+    "{1} {0}".format("Python", "Hello")  # 输出: Hello Python
+
+    关键字参数
+    可以使用关键字参数提高可读性：
+    "Name: {name}, Age: {age}".format(name="Alice", age=30)  # 输出: Name: Alice, Age: 30
+    位置参数与关键字参数可以混合使用，但位置参数必须在关键字参数之前
+
+    列表、元组和字典解包
+    列表或元组:
+    data = ["Alice", 30]
+    "Name: {}, Age: {}".format(*data)  # 输出: Name: Alice, Age: 30
+    字典:
+    info = {"name": "Alice", "age": 30}
+    "Name: {name}, Age: {age}".format(**info)  # 输出: Name: Alice, Age: 30
+    对齐与填充
+    可以通过 : 指定对齐方式和填充字符：
+    < 左对齐，> 右对齐，^ 居中
+    默认填充为空格，也可指定单个字符填充
+
+    "{:<10}".format("left")   # 左对齐
+    "{:>10}".format("right")  # 右对齐
+    "{:^10}".format("center") # 居中
+    "{:*^10}".format("star")  # 居中并用 * 填充
+
+    数值格式化
+    支持二进制、八进制、十进制、十六进制及浮点数精度：
+
+    "{:b}".format(10)   # 二进制: 1010
+    "{:o}".format(10)   # 八进制: 12
+    "{:x}".format(255)  # 十六进制: ff
+    "{:.2f}".format(3.14159)  # 浮点数保留两位: 3.14
+    "{:.0%}".format(0.85)     # 百分比: 85%
+
+    自定义对象格式化
+    通过在类中实现 __format__ 方法，可以自定义对象的格式化行为：
+
+    class Temperature:
+        def __init__(self, celsius):
+            self.celsius = celsius
+        def __format__(self, format_spec):
+            if format_spec == 'f':
+                return f"{self.celsius * 9/5 + 32:.1f}°F"
+            return f"{self.celsius:.1f}°C"
+    t = Temperature(25)
+    "{:f}".format(t)  # 输出: 77.0°F
+    "{:}".format(t)   # 输出: 25.0°C
+"""
 import json  # 【定义】两个用处：步骤4 把 LLM 返回的 JSON 字符串转回 dict（json.loads）；__main__ 里把结果 state 转成 JSON 文本（json.dumps）
 from os.path import join  # 【定义】从 os.path 里导入 join（拼路径用的）——但本文件从头到尾没有任何一行用它，是个没用上的导入，留着不报错、删了也不影响，别去文件里找它的调用
 from typing import Any, Dict, List  # 【定义】只是类型标注用：Dict / List 标在步骤5、6、7 的参数和变量上，Any 标在步骤4 的 history 标注里；运行时不做任何检查
@@ -63,7 +126,7 @@ class NodeItemNameConfirm(NodeBase):  # 【定义】检索端 a 节点类，继�
 
         # 2 获取历史消息
         history = get_recent_messages(session_id)  # 【运行第3步】⚠看代码别看原注释：这一行实际干的是「取历史」——按 session_id 取这个会话最近的历史消息，接进 history（一个列表，每项是一个 dict，至少带 role / text / _id 等键，步骤4 靠 role/text 拼上下文、步骤7 靠 _id 和 item_names 找要回填的旧消息）。原注释写的是“2 保存用户消息”、下一段写的是“3 获取历史消息”，两个注释和代码正好写反了位置，以代码为准。顺序本身和上一版相反：这一版先取历史、这时本句还没存进去，所以 history 里只有之前的对话、本句不会在步骤4 里重复出现
-        # print(history)
+        #print(history)
 
         # 3 保存用户消息
         message_id = save_chat_message(session_id, "user", original_query)  # 【运行第4步】这一行实际干的才是「存本句」：三个位置参数依次是 会话id / 角色写死 "user" / 文本就是原问题；不带 message_id 参数＝新增一条记录，返回值是这条新记录的主键 id，接进 message_id——先只存一句原话、占个位置拿个 id，rewritten_query 和 item_names 要等步骤8 拿着这个 id 回来更新同一条记录（先登记、后补全，就是这个 id 串起来的）
@@ -94,8 +157,8 @@ class NodeItemNameConfirm(NodeBase):  # 【定义】检索端 a 节点类，继�
         return state  # 【运行第17步】把 state 交回给图（经父类 __call__ 返回）；路由紧接着看 state["answer"] 决定下一站
 
     # 步骤1参数校验
-    def _step_1_validate_params(self, state):  # 【定义】步骤1：从 state 取两个必填项，缺哪个就当场抛错，不让后面带着空值白跑 LLM 和向量检索
-        session_id = state.get("session_id")  # 用 .get() 取键：没有这个键时返回 None 而不是 KeyError，好让下一行统一报错；session_id 是会话编号，前端传进来，取历史、存消息都靠它对上同一轮对话
+    def _step_1_validate_params(self, state):  # 【定义】步骤1：从 state 取两个必填项,缺哪个就当场抛错，不让后面带着空值白跑 LLM 和向量检索
+        session_id = state.get("session_id")  # 用 .get() 取键：没有这个键时返回 None 而不是 KeyError,好让下一行统一报错;session_id 是会话编号，前端传进来，取历史、存消息都靠它对上同一轮对话
         if not session_id:  # None、空字符串 "" 都会进这里（not 对两者都成立）
             raise Exception("session_id获取失败...")  # 抛通用 Exception 中断整个节点；注意它和下一项的 ValueError 不是同一个异常类型，纯粹是两行各写各的，没有分工含义
         original_query = state.get("original_query")  # 同样 .get() 取用户原问题；这一步只取不改，原话要原样存进 Mongo、原样喂给步骤4
@@ -105,7 +168,7 @@ class NodeItemNameConfirm(NodeBase):  # 【定义】检索端 a 节点类，继�
         return session_id, original_query  # 一次返回两样：会话id + 原问题，process 那边用逗号拆开接
 
     # 步骤4提取问题中的设备名称
-    def _step_4_extract_info(self, original_query: str, history: list[str, Any]):  # 【定义】步骤4：调 LLM，从原问题+历史里提取商品名并改写问题；注意编号从 4 起——步骤2、3 没有单独的方法，是在 process 里直接调的 mongo 工具函数，所以本文件的方法编号看着像跳号，其实和 process 的步号是对齐的。参数标注 list[str, Any] 写得不规范（list 只该带一个参数），但只是标注、不影响运行
+    def _step_4_extract_info(self,original_query: str, history: List[Dict[str, Any]]):  # 【定义】步骤4：调 LLM，从原问题+历史里提取商品名并改写问题；注意编号从 4 起——步骤2、3 没有单独的方法，是在 process 里直接调的 mongo 工具函数，所以本文件的方法编号看着像跳号，其实和 process 的步号是对齐的。参数标注 list[str, Any] 写得不规范（list 只该带一个参数），但只是标注、不影响运行
 
         # ai模型
         ai_client = get_llm_client(json_mode=True)  # 拿 LLM 客户端并开 JSON 模式：要求模型输出必须是合法 JSON 字符串，因为下面要拿 json.loads 硬解它；不开这个模式模型容易在 JSON 前后多说几句话，loads 就直接报错

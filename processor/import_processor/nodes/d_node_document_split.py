@@ -21,7 +21,7 @@ Chunk:(
         # 输出：[1, 2, [3, 4]]
     extend()
         lst = [1,2]
-        lst.append([3,4])
+        lst.extend([3,4])
         print(lst)
         # 输出：[1, 2, 3, 4]
 

@@ -96,7 +96,7 @@ class NodeRerank(NodeBase):
         lower_bound = min(3, len(reranked_docs))  # 断崖开始
 
         cutoff_pos = upper_bound
-        for index in range(lower_bound - 1, upper_bound):
+        for index in range(lower_bound - 1, upper_bound - 1):
             print(index)
             current_score = reranked_docs[index].get("score")
             next_score = reranked_docs[index + 1].get("score")

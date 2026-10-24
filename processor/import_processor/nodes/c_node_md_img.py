@@ -21,6 +21,47 @@
             if file_ext == "jpg" or file_ext == "jpeg" or file_ext == "png":
             if file_ext not in ["jpg", "png", "jpeg"]:
 
+四
+    “.*?” 表示非贪心算法 ，表示要精确的配对
+
+    “.*”表示贪心算法，表示要尽可能多的匹配
+
+    “()” 表示要获取括弧之间的信息
+    import re
+
+    a = 'xxIxxjshdxxlovexxsffaxxpythonxx'
+
+    infos = re.findall('xx(.*?)xx', a)
+
+    print(infos)
+
+    此时字符串 的解析结果应该为：
+
+    xxIxx
+
+    jshd
+
+    xxlovexx
+
+    sffa
+
+    xxpythonxx
+
+    符合检索条件的为：
+
+    xxIxx
+
+    xxlovexx
+
+    xxpythonxx
+
+    由于只需要获取() 之间的数据，所以最终的结果为：
+
+    ['I', 'love', 'python']
+
+    如果使用“.*”表达式，则反馈 去掉头尾xx 之间的全部数据。
+
+    ['Ixxjshdxxlovexxsffaxxpython']
 """
 import base64
 import logging
