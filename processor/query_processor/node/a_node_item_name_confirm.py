@@ -125,11 +125,12 @@ class NodeItemNameConfirm(NodeBase):  # 【定义】检索端 a 节点类，继�
         session_id, original_query = self._step_1_validate_params(state)  # 【运行第2步】跳去 _step_1：从 state 里取并校验 session_id 和 original_query，一次返回两样，这里用逗号拆开接住
 
         # 2 获取历史消息
-        history = get_recent_messages(session_id)  # 【运行第3步】⚠看代码别看原注释：这一行实际干的是「取历史」——按 session_id 取这个会话最近的历史消息，接进 history（一个列表，每项是一个 dict，至少带 role / text / _id 等键，步骤4 靠 role/text 拼上下文、步骤7 靠 _id 和 item_names 找要回填的旧消息）。原注释写的是“2 保存用户消息”、下一段写的是“3 获取历史消息”，两个注释和代码正好写反了位置，以代码为准。顺序本身和上一版相反：这一版先取历史、这时本句还没存进去，所以 history 里只有之前的对话、本句不会在步骤4 里重复出现
+        history = get_recent_messages(session_id)  # 「取历史」——按 session_id 取这个会话最近的历史消息,接进 history（一个列表,每项是一个 dict,至少带 role / text / _id 等键，步骤4 靠 role/text 拼上下文、步骤7 靠 _id 和 item_names 找要回填的旧消息）
+        state["history"] = history
         #print(history)
 
         # 3 保存用户消息
-        message_id = save_chat_message(session_id, "user", original_query)  # 【运行第4步】这一行实际干的才是「存本句」：三个位置参数依次是 会话id / 角色写死 "user" / 文本就是原问题；不带 message_id 参数＝新增一条记录，返回值是这条新记录的主键 id，接进 message_id——先只存一句原话、占个位置拿个 id，rewritten_query 和 item_names 要等步骤8 拿着这个 id 回来更新同一条记录（先登记、后补全，就是这个 id 串起来的）
+        message_id = save_chat_message(session_id, "user", original_query)  # 「存本句」:三个位置参数依次是 会话id / 角色写死 "user" / 文本就是原问题;不带 message_id 参数＝新增一条记录，返回值是这条新记录的主键 id,接进 message_id——先只存一句原话、占个位置拿个 id,rewritten_query 和 item_names 要等步骤8 拿着这个 id 回来更新同一条记录（先登记、后补全,就是这个 id 串起来的）
         print(f"mongo的数据主键{message_id}")  # 【运行第5步】调试打印：把刚存进去那条记录的主键打出来，肉眼确认真存进去了
 
         # 4 llm识别item_names和rewritten_query
@@ -138,6 +139,8 @@ class NodeItemNameConfirm(NodeBase):  # 【定义】检索端 a 节点类，继�
         rewritten_query = extract_res["rewritten_query"]  # 【运行第8步】改写后的问题：把代词、口语补全成包含商品名的独立完整问题，后面 b/c 节点检索用的应该是它而不是原话
         state["item_names"] = item_names  # 【运行第9步】先把提取出的商品名写回 state——注意这是「LLM 原始提取版」，还不是步骤6 对齐确认后的版本；步骤7 还会用确认结果覆盖一次它（命中时换成库内标准名、没命中时清空），别把这一行当最终结果
         state["rewritten_query"] = rewritten_query  # 【运行第10步】把改写问题写回 state，交给后面的检索节点用
+        print("extract_res:", extract_res)
+
 
         # 5 向量化检索(item_names)
         query_results = self._step_5_vectorize_and_query(item_names)  # 【运行第11步】跳去 _step_5：把每个商品名向量化，去 Milvus 的 item_name 集合里各查最像的 3 条，返回一个列表接进 query_results，每项形如 {"extracted_name": 提取名, "matches": [{"item_name": 库里名, "score": 分数}, ...]}
@@ -158,20 +161,20 @@ class NodeItemNameConfirm(NodeBase):  # 【定义】检索端 a 节点类，继�
 
     # 步骤1参数校验
     def _step_1_validate_params(self, state):  # 【定义】步骤1：从 state 取两个必填项,缺哪个就当场抛错，不让后面带着空值白跑 LLM 和向量检索
-        session_id = state.get("session_id")  # 用 .get() 取键：没有这个键时返回 None 而不是 KeyError,好让下一行统一报错;session_id 是会话编号，前端传进来，取历史、存消息都靠它对上同一轮对话
+        session_id = state.get("session_id")  # 用 .get() 取键:没有这个键时返回 None 而不是 KeyError,好让下一行统一报错;session_id 是会话编号,前端传进来,取历史、存消息都靠它对上同一轮对话
         if not session_id:  # None、空字符串 "" 都会进这里（not 对两者都成立）
-            raise Exception("session_id获取失败...")  # 抛通用 Exception 中断整个节点；注意它和下一项的 ValueError 不是同一个异常类型，纯粹是两行各写各的，没有分工含义
+            raise Exception("session_id获取失败...")  # 抛通用 Exception 中断整个节点；注意它和下一项的 ValueError 不是同一个异常类型,纯粹是两行各写各的,没有分工含义
         original_query = state.get("original_query")  # 同样 .get() 取用户原问题；这一步只取不改，原话要原样存进 Mongo、原样喂给步骤4
-        if not original_query:  # None 或空字符串都拦下：没问题可问，后面全是白跑
-            raise ValueError("original_query参数不存在...")  # 抛 ValueError 中断；和上一项一个用 Exception、一个用 ValueError，不一致但都能中断，别当成有意区分
+        if not original_query:  # None 或空字符串都拦下:没问题可问，后面全是白跑
+            raise ValueError("original_query参数不存在...")  # 抛 ValueError 中断;和上一项一个用 Exception、一个用 ValueError,不一致但都能中断,别当成有意区分
 
-        return session_id, original_query  # 一次返回两样：会话id + 原问题，process 那边用逗号拆开接
+        return session_id, original_query  # 一次返回两样:会话id + 原问题,process 那边用逗号拆开接
 
     # 步骤4提取问题中的设备名称
-    def _step_4_extract_info(self,original_query: str, history: List[Dict[str, Any]]):  # 【定义】步骤4：调 LLM，从原问题+历史里提取商品名并改写问题；注意编号从 4 起——步骤2、3 没有单独的方法，是在 process 里直接调的 mongo 工具函数，所以本文件的方法编号看着像跳号，其实和 process 的步号是对齐的。参数标注 list[str, Any] 写得不规范（list 只该带一个参数），但只是标注、不影响运行
+    def _step_4_extract_info(self,original_query: str, history: List[Dict[str, Any]]):  # 【定义】步骤4：调 LLM,从原问题+历史里提取商品名并改写问题；注意编号从 4 起——步骤2、3 没有单独的方法，是在 process 里直接调的 mongo 工具函数，所以本文件的方法编号看着像跳号，其实和 process 的步号是对齐的。参数标注 list[str, Any] 写得不规范（list 只该带一个参数），但只是标注、不影响运行
 
         # ai模型
-        ai_client = get_llm_client(json_mode=True)  # 拿 LLM 客户端并开 JSON 模式：要求模型输出必须是合法 JSON 字符串，因为下面要拿 json.loads 硬解它；不开这个模式模型容易在 JSON 前后多说几句话，loads 就直接报错
+        ai_client = get_llm_client(json_mode=True)  # 拿 LLM 客户端并开 JSON 模式:要求模型输出必须是合法 JSON 字符串,因为下面要拿 json.loads 硬解它；不开这个模式模型容易在 JSON 前后多说几句话，loads 就直接报错
 
         # 上下文：根据history拼接
         history_text = ""  # 先备一个空字符串当「拼接容器」，下面循环里一条一条往后加
@@ -198,17 +201,17 @@ class NodeItemNameConfirm(NodeBase):  # 【定义】检索端 a 节点类，继�
             result["item_names"] = []  # 建键并赋值：键原本没有，左边一写就新建（你在导入端 f/g 里问过的同款写法）
         if "rewritten_query" not in result:  # 同理：改写问题漏给了，也补一个兜底
             result["rewritten_query"] = original_query  # 兜底值就用原问题本身：没改写成，也好过给个空的，后面检索至少还能拿原话查
-        if result["item_names"]:  # 列表非空才进（空列表是“假”值会跳过）：把每个商品名里的空白字符清洗掉再用
+        if result["item_names"]:  # 列表非空才进（空列表是"假"值会跳过）:把每个商品名里的空白字符清洗掉再用
             result["item_names"] = [  # 这一版修好的地方：推导式左边写了 result["item_names"] = ，算出的新名单赋值回原键、覆盖旧名单，清洗这才真生效（上一版没写左边、算完就丢）；下面两行的读法和顺序看行尾注释
-                name.replace(" ", "").replace("\n", "").replace("\t", "").replace("\r", "")  # 对单个名字的清洗：一串 .replace 连着调，从左往右依次执行——先删半角空格、再删换行、再删制表符、再删回车；每个 .replace 都返回一个新字符串喂给下一个，name 本身不变（字符串不可变）。为什么要洗：模型可能返回“华为 擎云 B530”这种带空格的名字，带着空格去向量检索和步骤6 做相等比较都会吃亏
+                name.replace(" ", "").replace("\n", "").replace("\t", "").replace("\r", "")  # 对单个名字的清洗:一串 .replace 连着调,从左往右依次执行——先删半角空格、再删换行、再删制表符、再删回车；每个 .replace 都返回一个新字符串喂给下一个，name 本身不变（字符串不可变）。为什么要洗：模型可能返回“华为 擎云 B530”这种带空格的名字，带着空格去向量检索和步骤6 做相等比较都会吃亏
                 for name in result["item_names"]  # 推导式的循环部分：逐个取出（赋值前那份）名单里的名字，绑定到 name 上执行上一行；注意执行顺序是先跑这行循环、再对每个 name 跑上一行，和阅读的上下顺序相反（你在 d 节点列表推导式里追过的同款）
             ]
 
         return result  # 把 dict 返回给 process：{"item_names": [...], "rewritten_query": "..."}，两个键都已保证存在
 
     # 步骤5对item_name向量检索
-    def _step_5_vectorize_and_query(self, item_names: list[str]) -> list[Dict]:  # 【定义】步骤5：把步骤4 提取的每个商品名拿去 Milvus 的 item_name 集合里查最像的库内标准名——因为用户嘴里的名字（“网桥玩意”）和库里的标准名未必一字不差，得靠向量相似度对上号；查的就是导入端 e 步骤6 建的那张 kb_item_names 表（一篇文档一条、存主体名和它的向量）
-        results: list[Dict] = []  # 先备一个空列表当「结果箱」：一个提取名查出的一项往里装一项；提取名为空列表时循环一次都不跑，最后返回这个空列表，步骤6 拿到空列表就什么都对齐不出来
+    def _step_5_vectorize_and_query(self, item_names: List[str]) -> List[Dict]:  # 【定义】步骤5：把步骤4 提取的每个商品名拿去 Milvus 的 item_name 集合里查最像的库内标准名——因为用户嘴里的名字（“网桥玩意”）和库里的标准名未必一字不差，得靠向量相似度对上号；查的就是导入端 e 步骤6 建的那张 kb_item_names 表（一篇文档一条、存主体名和它的向量）
+        results: List[Dict] = []  # 先备一个空列表当「结果箱」：一个提取名查出的一项往里装一项；提取名为空列表时循环一次都不跑，最后返回这个空列表，步骤6 拿到空列表就什么都对齐不出来
 
         # 1 向量化item_name
         embeddings = generate_embeddings(item_names)  # 一次把整个名单批量向量化（和 f 节点同款工具）：返回 {"dense": [每个名字一条 1024 维稠密向量], "sparse": [每个名字一条稀疏向量]}，两个子列表都和 item_names 按下标一一对应——第 i 个名字对应 dense[i] / sparse[i]，下面循环就靠这个 i 对位
@@ -224,12 +227,12 @@ class NodeItemNameConfirm(NodeBase):  # 【定义】检索端 a 节点类，继�
             # 混合检索
             search_res = hybrid_search(  # 真正查 Milvus：把组装好的请求发过去，结果接进 search_res
                 client=milvus_client,  # 用哪个客户端，就是上面取的那个
-                collection_name="kb_item_names",  # 查哪张表：写死的字符串，就是 e 步骤6 建的 item_name 表；和上面 collection_name 变量读出的应该是同一个名字，但代码没用变量（见上面那行注释）
-                reqs=reqs,  # 检索请求：上面刚组装的那份
+                collection_name=collection_name,#"kb_item_names",  # 查哪张表：写死的字符串，就是 e 步骤6 建的 item_name 表；和上面 collection_name 变量读出的应该是同一个名字，但代码没用变量（见上面那行注释）
+                reqs=reqs,  # 请求对象,检索请求：上面刚组装的那份
                 ranker_weights=(0.8, 0.2),  # 两路打分的权重：稠密占 0.8、稀疏占 0.2——语义为主、关键词为辅；是个元组，两数加起来正好 1
                 norm_score=True,  # 把融合分数归一化：让分数落到可和 0.8 / 0.6 阈值直接比的尺度上，步骤6 的分档全靠它开着
-                limit=3,  # 最终最多返回 3 条：所以每个提取名最多也就 3 个 matches，步骤6 里 mid_results[:3] 的切片上限其实和这里对齐
-                output_fields=["item_name"]  # 查回来时每条带上 item_name 字段：步骤5 自己装箱和步骤6 对齐都只用名字+分数，不取别的字段，少取也少传
+                limit=3,  # 最终最多返回 3 条：所以每个提取名最多也就 3 个 matches,步骤6 里 mid_results[:3] 的切片上限其实和这里对齐
+                output_fields=["item_name"]  # 查回来时每条带上 item_name 字段:步骤5 自己装箱和步骤6 对齐都只用名字+分数，不取别的字段，少取也少传
             )
 
             # 3 处理检索结果
@@ -321,7 +324,7 @@ class NodeItemNameConfirm(NodeBase):  # 【定义】检索端 a 节点类，继�
 
     def _step_8_write_history(self, state, session_id: str, rewritten_query: str, message_id: str):  # 【定义】步骤8：收尾落库——把步骤7 的裁决结果写回 MongoDB 的对话记录；两个动作：有 answer 就新增一条 assistant 消息，再拿 message_id 更新本句那条用户消息。它没有 return（返回 None 也没人接），全靠写库的副作用干活；参数里没有 original_query，它要用时从 state 里取（见下面第二处）
 
-        # 如有answer，插入一条ai消息message
+        # 如有answer,插入一条ai消息message
         if state["answer"]:  # 门：answer 非空才进——也就是只有分支2（追问句）和分支3（抱歉句）会进，分支1 的 answer 是空串、跳过：确认命中时本轮根本没有要回复用户的话，自然不用存 assistant 消息，那句话要等 g 生成完答案才有。用 [] 直接取键：步骤7 三个分支都保证写了 answer，所以在本流程里取得到；但谁要是绕过步骤7 单独调 _step_8 喂一个没 answer 的 state，这行会 KeyError，它俩是配套的、不能拆开单用
             save_chat_message(  # 新增一条消息记录（这次调用没给 message_id 参数＝新增，不是更新，和下面那次对照看）；返回值是新记录 id，这里没人接——assistant 消息后面不需要再更新它，id 用完即弃
                 session_id=session_id,  # 还是同一个会话：这条 assistant 消息和用户那句挂在同一个 session_id 下，下轮取历史时能一起取回来
@@ -345,7 +348,7 @@ class NodeItemNameConfirm(NodeBase):  # 【定义】检索端 a 节点类，继�
 if __name__ == "__main__":
     # 初始化图状态
     init_state = {  # 【运行第1步】手工组装假 state：只给两个键就够本节点开头用——session_id 让步骤1 不报错、取历史/存消息能对上 Mongo 里的会话，original_query 是要处理的问题本体；item_names / answer 这些键不用预给，节点自己会往里写
-        "original_query": "那个，兄弟，这个网桥玩意怎么才能鼓捣亮了呀？",  # 测试问题只剩一个含糊的“网桥”（上一版那个还带“华为擎云B530”的句子被换掉了）：正好验最难的一条路——具体型号容易高分确认，这种口语叫法到底是落到分支1 确认、分支2 追问还是分支3 没找到，全看 kb_item_names 表里网桥相关的主体名和分数。单跑前先想清楚：这一跑是真调 LLM、真查 Milvus、真写 Mongo（session 123 里会多出记录），不是演习
+        "original_query": "那个，兄弟，这个网桥玩意怎么才能鼓捣亮了呀？",  #调 LLM、真查 Milvus、写 Mongo（session 123 里会多出记录）
         "session_id": "123"  # 前端传递
     }
 
