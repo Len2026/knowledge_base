@@ -3,13 +3,11 @@
 # 干什么:e 融合后的本地 chunk（最多 5 条）+ d 的网页（3 条），先拼成统一格式,
 #   再用 Cross-Encoder 重排模型逐对打分重排,最后按“断崖”截取 top-k 交给 g 生成答案
 #
-# typing.List / Dict / Any：类型标注。List[Dict[str, Any]] = “字典组成的列表，字典的键是 str、值是任意类型”，只给人看、不影响运行
 # zip(a, b)：把两个列表按下标一一配对成 (a[0], b[0])、(a[1], b[1])……；两个不等长时以短的为准，多余的丢掉
-# {**d, "score": s}：字典解包合并——把 d 原有的键值全抄进一个新字典，再加（或覆盖）一个 "score" 键；原字典 d 不变
+# {**d, "score": s}：字典解包合并——把 d 原有的键值全抄进一个新字典，再加（或覆盖）一个 "score" 键;原字典 d 不变
 # sorted(..., key=..., reverse=True)：内置排序。key 是“按元素的哪一部分比”的函数，reverse=True 从大到小；返回新列表，原列表不动
 # min(a, b)：取较小的那个；range(n)：0 到 n-1 的整数序列；abs(x)：绝对值；print(x)：打印（本文件 _step_3 里留了一行调试 print）
-# dashscope.TextReRank（外部库，百炼重排序 API）：本文件不直接调它，经 utils/reranker_http_utils.py 的 rerank_documents() 封装——
-#   传 query 和一串 documents，返回一个与 documents 下标对齐的相关度分数列表。Cross-Encoder 的意思：与 b/c 的“双塔向量检索”
+#   传 query 和一串 documents,返回一个与 documents 下标对齐的相关度分数列表.Cross-Encoder 的意思:与 b/c 的“双塔向量检索”
 #   （问题和文档各编各的向量、再算相似度）不同，重排模型把“问题 + 文档”成对一起输进去，直接打一个相关分，所以更准、也更贵
 # ============================================================
 
@@ -36,20 +34,23 @@ class NodeRerank(NodeBase):  # 检索端 f 节点类
         # TODO
         logger.info(f"【{self.name}】节点逻辑,重排序...")  # 日志.docstring 说"两路向量结果",实际第 1 步合并的是 e 的 RRF 结果 + d 的网络结果
         # 1 参数重定义数据结构
+        print("参数重定义数据结构...")
         merged_multi_docs: List[Dict[str, Any]] = self._step_1_merge_multi_source_docs(state)  # 第 1 步：把两路不同形状的结果拼成统一的 5 键字典列表（content / title / chunk_id / url / source）
         for doc in merged_multi_docs:
-            print(doc)
+            print("doc:",doc)
 
         # 2 调用重排序模型
-        # reranked_docs = self._step_2_rerank_merged_docs(state, merged_multi_docs)  # 第 2 步:调重排模型打分、按分从高到低排好
-        #
-        # # 3 断崖测试保留top_k条数据
-        # cutoff_docs = self._step_3_cliff_cutoff(reranked_docs)  # 第 3 步:按"断崖"截取——至少留 3 条、最多 10 条,分数出现断崖就提前截
-        # for doc in cutoff_docs:
-        #     print(doc)  # 调试打印：把截完留下的每条都打出来（单跑时能直接看到最终结果）
-        #
-        # # 4 更新state
-        # state["reranked_docs"] = cutoff_docs  # 直接改 state 本身（和 e 同款写法），再把整个 state 返回；g 节点下一步读的就是这个键
+        print("重排序...")
+        reranked_docs = self._step_2_rerank_merged_docs(state, merged_multi_docs)  # 第 2 步:调重排模型打分、按分从高到低排好
+
+        # 3 断崖测试保留top_k条数据
+        print("断崖测试...")
+        cutoff_docs = self._step_3_cliff_cutoff(reranked_docs)  # 第 3 步:按"断崖"截取——至少留 3 条、最多 10 条,分数出现断崖就提前截
+        for doc in cutoff_docs:
+            print("doc:",doc)  # 调试打印：把截完留下的每条都打出来（单跑时能直接看到最终结果）
+
+        # 4 更新state
+        state["reranked_docs"] = cutoff_docs  # 直接改 state 本身（和 e 同款写法），再把整个 state 返回；g 节点下一步读的就是这个键
         return state
 
     # 步骤1参数数据结构处理
@@ -82,46 +83,50 @@ class NodeRerank(NodeBase):  # 检索端 f 节点类
         return final_docs
 
     # 步骤2模型重排序
-    # def _step_2_rerank_merged_docs(self, state: QueryGraphState, merged_multi_docs: List[Dict[str, Any]]):
-    #     rewritten_query = state.get("rewritten_query")  # 改写后的问题:重排模型要拿它和每篇文档逐对比较相关度
-    #     contents = [doc.get("content") for doc in merged_multi_docs]  # 只把每篇的 content 抽出来排成一个列表（重排模型只看正文，不看 title/url/source）。注意某篇 content 是 None 时，这里会混进一个 None，调模型时可能报错——无校验
-    #     # 重排序模型得分
-    #     rerank_scores = rerank_documents(rewritten_query, contents)  # 调百炼 TextReRank:返回一个分数列表,标和 contents 一一对应（第 i 个分数就是第 i 篇文档的）；工具内部非 200 会抛 RuntimeError，分数是按原下标填回的（见 utils/reranker_http_utils.py）
-    #     # 结果合并
-    #     scored_docs = [{**doc, "score": score} for doc, score in zip(merged_multi_docs, rerank_scores)]  # zip 把“文档列表”和“分数列表”按下标配对，{**doc, "score": score} 把分数塞进每篇字典的副本里（原字典不动）。下面注释掉的 for 循环是同一段逻辑的手写版，结果一样
-    #     # for doc, score in zip(merged_multi_docs, rerank_scores):
-    #     #     scored_docs.append({
-    #     #         "content": doc.get("content"),
-    #     #         "title": doc.get("title"),
-    #     #         "chunk_id": doc.get("chunk_id"),
-    #     #         "url": doc.get("url"),
-    #     #         "source": doc.get("source"),
-    #     #         "score": score
-    #     #     })
-    #
-    #     # 结果按照匹配分数排序
-    #     sorted_score_docs = sorted(scored_docs, key=lambda x: x["score"], reverse=True)  # 按 score 从高到低排；x 是 (文档字典, )——这里 x 就是一篇带 score 的字典，x["score"] 取它的分数。分数相同时保持原顺序（sorted 稳定）
-    #
-    #     return sorted_score_docs
-    #
-    # # 断崖测试，取值
-    # def _step_3_cliff_cutoff(self, reranked_docs: list[Dict]):
-    #     upper_bound = min(10, len(reranked_docs))  # 断崖结束  # 上限：最多留 10 条。文档不足 10 条时取实际条数（比如只有 8 条就最多留 8 条）
-    #     lower_bound = min(3, len(reranked_docs))  # 断崖开始  # 下限：至少留 3 条。文档不足 3 条时取实际条数
-    #
-    #     cutoff_pos = upper_bound  # 默认截断位置 = 上限（没发现断崖就留满上限条）
-    #     for index in range(lower_bound - 1, upper_bound - 1):  # 从第 3 条（下标 lower_bound-1 = 2）开始，逐对检查相邻两条的分数；到倒数第 2 条为止（最后一对是下标 upper_bound-2 和 upper_bound-1）。文档少于 3 条时这个 range 是空的，循环一次都不跑、直接留全部
-    #         print(index)  # 调试打印：把正在检查的下标打出来（单跑时会看到 2、3、4……一串数字）
-    #         current_score = reranked_docs[index].get("score")  # 前一条的分数
-    #         next_score = reranked_docs[index + 1].get("score")  # 后一条的分数（第 2 步已排过序，所以 current_score >= next_score，分差不会是负数）
-    #         # 分差
-    #         abs_gap = current_score - next_score  # 绝对分差：前后两条差了多少分
-    #         # 比率
-    #         rel_gap = abs_gap / (abs(current_score) + 1e-6)  # 相对分差：分差占前一条分数的比例；+1e-6（0.000001）是防 current_score 为 0 时除零报错
-    #         if abs_gap > 0.5 or rel_gap >= 0.25:  # 断崖判定：绝对分差超过 0.5，或者相对分差达到 25%，就认为这里出现“断崖”——后面的文档相关度断崖式下跌，不值得要了
-    #             cutoff_pos = index + 1  # 截断位置 = 当前下标 + 1：留到当前这一条为止（比如 index=3 时发现断崖，就留前 4 条）
-    #             break  # 只找第一个断崖，找到就停，不再往后看
-    #     return reranked_docs[:cutoff_pos]  # 切片取前 cutoff_pos 条交给 g；没断崖时就是前 upper_bound 条（最多 10 条）
+    def _step_2_rerank_merged_docs(self, state: QueryGraphState, merged_multi_docs: List[Dict[str, Any]]):
+        rewritten_query = state.get("rewritten_query")  # 改写后的问题:重排模型要拿它和每篇文档逐对比较相关度
+        contents = [doc.get("content") for doc in merged_multi_docs]  # 只把每篇的 content 抽出来排成一个列表（重排模型只看正文，不看 title/url/source）。注意某篇 content 是 None 时，这里会混进一个 None，调模型时可能报错——无校验
+        # 重排序模型得分
+        rerank_scores = rerank_documents(rewritten_query, contents)  # 调百炼 TextReRank:返回一个分数列表,标和 contents 一一对应（第 i 个分数就是第 i 篇文档的）；工具内部非 200 会抛 RuntimeError，分数是按原下标填回的（见 utils/reranker_http_utils.py）
+        # 结果合并
+        scored_docs = [{**doc, "score": score} for doc, score in zip(merged_multi_docs, rerank_scores)]  # zip 把"文档列表"和"分数列表"按下标配对，{**doc, "score": score} 把分数塞进每篇字典的副本里（原字典不动）.下面注释掉的 for 循环是同一段逻辑的手写版，结果一样
+        # for doc, score in zip(merged_multi_docs, rerank_scores):
+        #     scored_docs.append({
+        #         "content": doc.get("content"),
+        #         "title": doc.get("title"),
+        #         "chunk_id": doc.get("chunk_id"),
+        #         "url": doc.get("url"),
+        #         "source": doc.get("source"),
+        #         "score": score
+        #     })
+        for doc in scored_docs:
+            title = doc.get("title")
+            score = doc.get("score")
+            print("title:",title, "score:",score)
+
+        # 结果按照匹配分数排序
+        sorted_score_docs = sorted(scored_docs, key=lambda x: x["score"], reverse=True)  # 按 score 从高到低排;x 是 (文档字典, )——这里 x 就是一篇带 score 的字典，x["score"] 取它的分数。分数相同时保持原顺序（sorted 稳定）
+
+        return sorted_score_docs
+
+    # 断崖测试,取值
+    def _step_3_cliff_cutoff(self, reranked_docs: List[Dict]):
+        upper_bound = min(10, len(reranked_docs))  # 断崖结束  # 上限：最多留 10 条。文档不足 10 条时取实际条数（比如只有 8 条就最多留 8 条）
+        lower_bound = min(3, len(reranked_docs))  # 断崖开始  # 下限：至少留 3 条。文档不足 3 条时取实际条数
+
+        cutoff_pos = upper_bound  # 默认截断位置 = 上限（没发现断崖就留满上限条）
+        for index in range(lower_bound - 1, upper_bound - 1):  # 从第 3 条（下标 lower_bound-1 = 2）开始,逐对检查相邻两条的分数:到倒数第 2 条为止（最后一对是下标 upper_bound-2 和 upper_bound-1）.文档少于 3 条时这个 range 是空的,循环一次都不跑、直接留全部
+            print("index:",index)  # 调试打印:把正在检查的下标打出来（单跑时会看到 2、3、4……一串数字）
+            current_score = reranked_docs[index].get("score")  # 前一条的分数
+            next_score = reranked_docs[index + 1].get("score")  # 后一条的分数（第 2 步已排过序，所以 current_score >= next_score，分差不会是负数）
+            # 分差
+            abs_gap = current_score - next_score  # 绝对分差：前后两条差了多少分
+            # 比率
+            rel_gap = abs_gap / (abs(current_score) + 1e-6)  # 相对分差：分差占前一条分数的比例；+1e-6（0.000001）是防 current_score 为 0 时除零报错
+            if abs_gap > 0.5 or rel_gap >= 0.25:  # 断崖判定：绝对分差超过 0.5，或者相对分差达到 25%，就认为这里出现“断崖”——后面的文档相关度断崖式下跌，不值得要了
+                cutoff_pos = index + 1  # 截断位置 = 当前下标 + 1：留到当前这一条为止（比如 index=3 时发现断崖，就留前 4 条）
+                break  # 只找第一个断崖，找到就停，不再往后看
+        return reranked_docs[:cutoff_pos]  # 切片取前 cutoff_pos 条交给 g；没断崖时就是前 upper_bound 条（最多 10 条）
 
 
 if __name__ == "__main__":

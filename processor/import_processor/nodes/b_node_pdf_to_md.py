@@ -117,13 +117,13 @@
     # ↓ 先看左边是什么类型：Path 对象
     # ↓ 于是去 Path 类里找 __truediv__，把右边的字符串喂给它
     output_dir_obj.__truediv__("LLM-v1.0.0_result.zip")
-    # ↓ 它内部按当前系统补上分隔符、组成新路径，返回一个新的 Path 对象
+    # ↓ 它内部按当前系统补上分隔符、组成新路径,返回一个新的 Path 对象
     # → Path("E:\\output\\LLM-v1.0.0_result.zip")
 
     同一个 /，结果做什么完全由左边对象的类型决定：
-    10 / 2                    # 左边是 int → 做除法，得到 5
-    Path("E:\\output") / "a"  # 左边是 Path → 做拼接，得到 E:\\output\a
-    "E:\\output" / "a"        # 左边是 str → str 没定义这个方法，直接 TypeError
+    10 / 2                    # 左边是 int → 做除法,得到 5
+    Path("E:\\output") / "a"  # 左边是 Path → 做拼接,得到 E:\\output\a
+    "E:\\output" / "a"        # 左边是 str → str 没定义这个方法,直接 TypeError
 
 
 六：
@@ -255,7 +255,7 @@ class NodePDFToMD(BaseNode):
         "response 是对象，response.json() 之后得到的 result 才是字典"
         if result.get("code")!= 0:  #result["code"]
         # result = {}  # 假如服务器返回了残缺的数据
-        # result["code"]  # 直接报错 KeyError: 'code'，程序当场崩掉
+        # result["code"]  # 直接报错 KeyError: 'code',程序当场崩掉
         # result.get("code")  # 不报错，返回 None
         # result.get("code", -1)  # 不报错，返回你给的默认值 -1
             raise Exception("被服务器拒绝")
