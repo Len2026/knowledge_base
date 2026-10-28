@@ -1,3 +1,5 @@
+from typing import List
+
 import dashscope
 from dotenv import load_dotenv
 
@@ -6,7 +8,7 @@ from config.reranker_config import reranker_config
 load_dotenv()
 
 
-def rerank_documents(query: str, documents: list[str]) -> list[float]:
+def rerank_documents(query: str, documents: List[str]) -> List[float]:
     text_rerank_api_key = reranker_config.text_rerank_api_key  # 白炼通用key
     text_rerank_model = reranker_config.text_rerank_model
 

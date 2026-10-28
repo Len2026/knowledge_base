@@ -4,10 +4,6 @@
 #   【定义】= 只是把类/函数定义出来，还没有运行
 #   【运行第几步】= process() 真跑起来时，这一行在第几步被执行
 #
-# 底本来源：你这次没贴代码，我直接从老师仓取的原文——老师仓 HEAD 已从 54706a8 推进到 8a01a1f，
-#   但 b 节点在这期间一行没变（和 54706a8 版逐字相同），以这版为准；你本地若和老师仓同步过就是同一版，
-#   若本地改过，以本地文件为准、这份注释只对老师仓这版负责。
-#
 # 这个节点在整条链里的位置：查询图 a 节点确认放行后，并行三路中的第一路（普通向量检索）
 #   （main_graph 里 a 的条件路由：answer 为空时并行走 b / c HyDE / d 网络搜索，三路都汇到 e 融合节点）
 #   a 给它：state["item_names"]（步骤7 确认后的库内标准商品名）、state["rewritten_query"]（改写后的完整问题）
@@ -78,8 +74,12 @@ class NodeSearchEmbedding(NodeBase):  # 【定义】检索端 b 节点类，继�
         )
         # print(responses)
         # 4 处理结果
-        return {"embedding_chunks": responses[0] if responses else []}  # 【运行第11步】本节点的交卷:返回一个只带 embedding_chunks 一个键的 dict——不是把整个 state 原样交回，而是 LangGraph 的“部分更新”写法，图收到后会把它合并进 state（别的键如 item_names、rewritten_query、answer 都原样保留）；e 融合节点下一步读的就是这个键。responses 是 hybrid_search 返回的“每路请求一组结果”的列表，这里只有一对请求、所以融合后的结果都在第 0 组，取 responses[0] 就是那至多 5 条命中（每路默认 limit=5，见下面补充）。if responses else [] 是兜底：hybrid_search 内部出错时会返回 None（util 里 try/except 接住并记了日志），那这里就给空列表 []，e 拿到空列表时只融合 c 路的结果、不会崩。补充两个没写出来的默认值：①这里没传 limit，create_hybrid_search_requests 和 hybrid_search 的默认值都是 5，所以 b 最终最多返回 5 条——和 a 步骤5 传 limit=3 不同；②这里没传 norm_score，hybrid_search 默认 False（a 步骤5 传的是 True）——稠密的余弦分数和稀疏的内积分数没先归一化到同一尺度就按 0.8/0.2 加权，哪边数值量级大、哪边就更容易主导排序，算是个留待单跑看效果的点；本节点没有像 a 步骤6 那样的 0.8/0.6 分数门槛，查回来的 5 条不管分数高低都往下传，筛低分的事交给 f 重排节点
-
+        return {"embedding_chunks": responses[0] if responses else []}  #节点增量数据 【运行第11步】本节点的交卷:返回一个只带 embedding_chunks 一个键的 dict——不是把整个 state 原样交回，而是 LangGraph 的"部分更新"写法,图收到后会把它合并进 state（别的键如 item_names、rewritten_query、answer 都原样保留）；e 融合节点下一步读的就是这个键。responses 是 hybrid_search 返回的“每路请求一组结果”的列表，这里只有一对请求、所以融合后的结果都在第 0 组，取 responses[0] 就是那至多 5 条命中（每路默认 limit=5，见下面补充）。if responses else [] 是兜底：hybrid_search 内部出错时会返回 None（util 里 try/except 接住并记了日志），那这里就给空列表 []，e 拿到空列表时只融合 c 路的结果、不会崩。补充两个没写出来的默认值：①这里没传 limit，create_hybrid_search_requests 和 hybrid_search 的默认值都是 5，所以 b 最终最多返回 5 条——和 a 步骤5 传 limit=3 不同；②这里没传 norm_score，hybrid_search 默认 False（a 步骤5 传的是 True）——稠密的余弦分数和稀疏的内积分数没先归一化到同一尺度就按 0.8/0.2 加权，哪边数值量级大、哪边就更容易主导排序，算是个留待单跑看效果的点；本节点没有像 a 步骤6 那样的 0.8/0.6 分数门槛，查回来的 5 条不管分数高低都往下传，筛低分的事交给 f 重排节点
+        #data:[
+        #
+        # [{'chunk_id':...,'distance':...,'entity': {'chunk_id':...,'item_name':...,},{'chunk_id':...,'distance':...,'entity': {'chunk_id':...,'item_name':...,},....]
+        #
+        # ]
 
 if __name__ == "__main__":  # 【定义】单节点测试入口：只有直接运行这个文件时才进这一段，被查询图 import 调用时不会跑（和 a、导入端各节点同款套路）
     searchNode = NodeSearchEmbedding()  # 【运行第1步】把节点对象建出来，走父类 NodeBase 的构造；变量名 searchNode 是驼峰写法，和文件里其他 snake_case 变量风格不一致，只是名字、没有含义

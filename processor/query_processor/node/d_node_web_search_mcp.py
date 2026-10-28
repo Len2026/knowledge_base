@@ -60,6 +60,7 @@ class NodeWebSearchMcp(NodeBase):  # 【定义】检索端 d 节点类，继承 
         # 2 调用mcp服务
         result = asyncio.run(self._mcp_call(query))  # 【运行第4步】真正去调 MCP：self._mcp_call(query) 本身是个 async 函数，调它只会得到一个还没执行的协程对象，必须包一层 asyncio.run(...) 才能真跑起来——asyncio.run 的意思是“新建一个事件循环、把这个协程跑完、再关掉循环”，返回的是协程的返回值（这里就是 MCP 工具的调用结果）接进 result。⚠一个待验证的坑：asyncio.run 不能在一个已经跑着的事件循环里再调（会报 RuntimeError: asyncio.run() cannot be called from a running event loop）——图里同步 invoke() 走这条路没问题，但如果以后有人在 async 环境（比如异步版 LangGraph、FastAPI 的 async 接口）里调这个节点，这里就会炸；那时得改成 await 写法，而不是 asyncio.run
         # print(result)
+        #MCP是异步服务
 
         # 3 结果解析
         json_text_str = result.content[0].text  # 【运行第5步】从 MCP 的调用结果里取回来的 JSON 文本：result 是 MCP 的 CallToolResult（调工具返回的结果对象），.content 是它带的内容块列表，[0] 取第一块，.text 是那块里的文本——百炼这个搜索工具就是把搜索结果包成一段 JSON 文本放在第一块里返回的。⚠这里没有任何防备：content 要是空列表，[0] 直接 IndexError；第一块要是没有 .text（比如返回的是图片块），直接 AttributeError；这些情况在代码里都没兜底，全靠百炼每次都按老规矩返回
@@ -80,7 +81,7 @@ class NodeWebSearchMcp(NodeBase):  # 【定义】检索端 d 节点类，继承 
     # mcp工具调用
     async def _mcp_call(self, query):  # 【定义】调 MCP 的方法：前面加了 async，说明它是个异步函数——函数体里带 await 的那几行只有在事件循环里才能跑；process 是同步函数、不能直接 await 它，所以 process 里用 asyncio.run 包了一层。参数 query 就是 process 传进来的改写问题，原样往下传
         # mcp服务工具
-        search_mcp_tool = MCPServerStreamableHttp(  # 【运行第1步】新建一个 MCP 服务器连接对象接进 search_mcp_tool：注意这一步只是“把连接配好”，还没真正连上（真连是下面 connect() 那行）；变量名 search_mcp_tool 直译就是“搜索用的 MCP 工具连接”
+        search_mcp_tool = MCPServerStreamableHttp(  # MCP服务调用工具【运行第1步】新建一个 MCP 服务器连接对象接进 search_mcp_tool：注意这一步只是“把连接配好”，还没真正连上（真连是下面 connect() 那行）；变量名 search_mcp_tool 直译就是“搜索用的 MCP 工具连接”
             name="search_mcp",  # 给这个 MCP 连接起个名字叫 search_mcp：只是标识用，出了问题看日志时能认出是它
             params={  # 连接参数，一次性配齐下面四样：
                 "url": mcp_config.mcp_base_url,  # MCP 服务器的地址：从配置读（.env 里的 MCP_DASHSCOPE_BASE_URL），就是百炼那个 MCP 服务的 HTTP 地址
@@ -89,7 +90,7 @@ class NodeWebSearchMcp(NodeBase):  # 【定义】检索端 d 节点类，继承 
                 },
                 "timeout": 10  # 超时时间 10（秒）：连不上、或服务器 10 秒内没回音就放弃——注意这是整个 MCP 客户端的超时，不是单次工具调用的超时
             },
-            cache_tools_list=True,  # 缓存工具列表：连上后先向服务器问一次“你都有哪些工具”，问到的列表缓存起来、不用每次调用都重新问一遍；本节点每次 _mcp_call 都新建一个连接对象，所以这个缓存其实只在同一次调用内有效（下次再调又会重新建连接、重新问）
+            cache_tools_list=True,  # 放进缓存调用方便,缓存工具列表：连上后先向服务器问一次“你都有哪些工具”，问到的列表缓存起来、不用每次调用都重新问一遍；本节点每次 _mcp_call 都新建一个连接对象，所以这个缓存其实只在同一次调用内有效（下次再调又会重新建连接、重新问）
             max_retry_attempts=3  # 最多重试 3 次：连接失败、或调用中途断了，最多再试 3 次——注意它管的是 MCP 客户端层面的重试，不是工具本身的重试；百炼工具自己返回“没搜到”不算失败、不会触发重试
         )
 
