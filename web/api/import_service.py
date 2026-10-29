@@ -48,6 +48,8 @@ async def get_import_page():
 async def upload_file(background_task: BackgroundTasks, files: List[UploadFile] = File(...)):
     # 接收用户上传的文件
     data_base_root_dir = os.getenv("DATA_BASE_ROOT_DIR")
+    if not data_base_root_dir:
+        raise RuntimeError("缺少环境变量 DATA_BASE_ROOT_DIR，请在 .env 中配置导入文件根目录")
     data_dir = os.path.join(data_base_root_dir, datetime.now().strftime("%Y%m%d"))
     task_ids = []
     for file in files:
@@ -100,9 +102,14 @@ def run_import_graph(task_id: str, file_dir: str, import_file_path: str):
         update_task_status(task_id,"processing") # 前端轮询得到的任务状态
         import_workflow = KBImportWorkflow()
         # 日志输出节点运行状态
-        for event in import_workflow.run(init_state,stream=True):
-            for node_name,node_result in event.items():
-                add_running_task(task_id, node_name)
+        for event in import_workflow.run(init_state, stream=True):
+            # updates 模式：event == {"节点ID": 该节点返回的增量}
+            for node_name in event.keys():
+                add_done_task(task_id, node_name)
+        # TODO processor/import_processor/main_graph.py:27
+        # for event in import_workflow.run(init_state,stream=True):
+        #     for node_name,node_result in event.items():
+        #         add_running_task(task_id, node_name)
         update_task_status(task_id,"completed")
     except Exception as e:
         update_task_status(task_id,"failed")
