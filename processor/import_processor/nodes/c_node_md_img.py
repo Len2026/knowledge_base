@@ -72,8 +72,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Tuple, Deque, List, Dict
 
-
-
+from processor.import_processor.exceptions import ValidationError
 from minio.deleteobjects import DeleteObject
 from config.minio_config import minio_config
 from utils.llm_utils import get_llm_client
@@ -95,8 +94,8 @@ class NodeMDImg(BaseNode):
         # 1 参数处理
         md_content,md_path_obj,images_dir = self._step_1_get_content(state)
         # print(f"md_content:",md_content)
-        print("md_path_obj:",md_path_obj)
-        print("images_dir:",images_dir)
+        # print("md_path_obj:",md_path_obj)
+        # print("images_dir:",images_dir)
         # 2 扫描图片,所有md图片位置信息,获得一个列表,md_content决定需要哪些有用图片(target_images)
         target_images = self._step_2_scan_images(md_content,images_dir)
         print("target_images:",target_images)
@@ -127,14 +126,15 @@ class NodeMDImg(BaseNode):
         # 1 校验参数
         md_path = state["md_path"]
         if not md_path:
-            raise Exception("md_path参数不存在或错误")
+
+            raise ValidationError(message="md_path参数不存在或错误",node_name=self.name)
         md_path_obj = Path(md_path)
         if not md_path_obj.exists():
             raise Exception("路径不存在...")
 
         md_content = state["md_content"]
         if not md_content:
-            raise Exception("md_content参数不存在...")
+            raise ValidationError(message="md_path参数不存在或错误",node_name=self.name)
 
         # 2 拼接images_dir,获取父目录 .parent
         images_dir = md_path_obj.parent / "images"
@@ -270,7 +270,7 @@ class NodeMDImg(BaseNode):
             upload_dir = doc_stem
 
        # (2)清楚可能重复目录
-        self._clean_minio_diretory(minio_client,upload_dir)
+        self._clean_minio_directory(minio_client,upload_dir)
 
         # (3)上传图片,返回urls 批量上传
         urls = self._upload_images_batch(minio_client,upload_dir,target_images)
@@ -287,7 +287,7 @@ class NodeMDImg(BaseNode):
         return new_md_content
 
     # 步骤4 方法1 清理
-    def _clean_minio_diretory(self, minio_client, upload_dir):
+    def _clean_minio_directory(self, minio_client, upload_dir):
         print("正在删除重复文件")
         objects_to_delete = minio_client.list_objects(minio_config.bucket_name,prefix=upload_dir,recursive=True)    #递归子目录删除,返回要删除的图片的列表
         delete_list = [DeleteObject(obj.object_name) for obj in objects_to_delete]
@@ -344,6 +344,8 @@ class NodeMDImg(BaseNode):
 
 
 if __name__ == "__main__":
+    from processor.import_processor.base import setup_logging
+    setup_logging()
     # md_path = "E:\\output\\hak180产品安全手册\\hak180产品安全手册.md"
     # md_path_obj = Path(md_path)
     # print(type(md_path_obj.parent))

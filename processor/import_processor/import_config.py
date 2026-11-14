@@ -8,12 +8,13 @@
 """
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Set, Optional
 import os
 from dotenv import load_dotenv
 
-load_dotenv()
-
+# load_dotenv()
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 @dataclass
 class ImportConfig:

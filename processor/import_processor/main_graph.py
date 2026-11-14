@@ -41,7 +41,6 @@ class KBImportWorkflow:
         else:
             #"""非流式：同步执行整张图，全部跑完，一次性返回最终状态,返回state字典"""
             return self.graph.invoke(state)
-            """完整跑完整个图所有节点，等全部执行结束之后，一次性返回最终的 state"""
 
     @property
     def graph(self):

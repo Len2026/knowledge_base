@@ -1,27 +1,3 @@
-"""
-图片 ！[图片摘要](图片路径)
-
-一
-    split() 是 Python 中的一个字符串方法，用于根据指定的分隔符将字符串拆分为列表。
-    如果未指定分隔符，默认使用空格、换行符或制表符等空白字符。
-
-    # 示例：使用空格分隔字符串
-    sentence = "I love Python programming"
-    words = sentence.split()
-    print(words) # 输出: ['I', 'love', 'Python', 'programming']
-
-    str.split(sep=None, maxsplit=-1)
-    复制
-    sep: 指定分隔符，默认为 None，表示使用所有空白字符。
-    maxsplit: 指定最大拆分次数，默认为 -1，表示不限制拆分次数。
-
-二
-            file_ext = os.path.splitext(image_file)[1]
-            if file_ext != ".jpg": #判断格式
-            if file_ext == "jpg" or file_ext == "jpeg" or file_ext == "png":
-            if file_ext not in ["jpg", "png", "jpeg"]:
-
-"""
 import base64
 import logging
 import os

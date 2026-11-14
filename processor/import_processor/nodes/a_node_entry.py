@@ -69,3 +69,18 @@ class NodeEntry(BaseNode):
         state["file_dir"] = r"E:\output" # 创建出目录：测试节点产出物
         # 第六步：返回更新后的工作流状态
         return state#注意输出限制
+
+if __name__ == "__main__":
+    # 1. 先把 logging 配好，必须在执行节点之前
+    from processor.import_processor.base import setup_logging
+
+    setup_logging()  # root 变 INFO + 加 StreamHandler
+
+    # 2. state 用真字典，别塞进构造函数
+    init_state = {"import_file_path": r"D:\尚硅谷\LLM-v1.0.0.pdf"}
+
+    # 3. 只实例化一次，然后"调用"它 → 触发 __call__
+    node = NodeEntry()
+    result = node(init_state)  # __call__(state) → process(state)
+
+    print(result)
