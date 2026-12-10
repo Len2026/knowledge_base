@@ -35,6 +35,11 @@ app.add_middleware(
 )
 
 
+@app.get("/")
+async def get_home_page():
+    page_dir = Path(__file__).resolve().parent.parent / "page"
+    return FileResponse(page_dir / "index.html")
+
 @app.get("/import.html")
 async def get_import_page():
     web_dir = Path(__file__).absolute().parent.parent

@@ -141,6 +141,33 @@
             margin: 2px 0;
             line-height: 1.4;
         }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100dvh;
+            align-items: flex-start;
+            padding: clamp(16px, 4vw, 48px);
+        }
+
+        .container {
+            max-width: 980px;
+            margin-top: clamp(12px, 3vh, 36px);
+            padding: clamp(20px, 4vw, 48px);
+        }
+
+        .upload-area {
+            min-height: clamp(220px, 32vh, 360px);
+            display: grid;
+            place-content: center;
+            padding: 24px;
+        }
+
+        .upload-area p {
+            margin: 0;
+        }
     </style>
 </head>
 <body>
