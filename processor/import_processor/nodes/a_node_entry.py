@@ -1,9 +1,14 @@
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from processor.import_processor.base import BaseNode
 from processor.import_processor.exceptions import StateFieldError, FileProcessingError, ValidationError
 from processor.import_processor.state import ImportGraphState
 
+import os
+
+load_dotenv()
 
 class NodeEntry(BaseNode):
     """
@@ -66,9 +71,10 @@ class NodeEntry(BaseNode):
         # p.parent  # E:\AI    所在目录
 
         state["file_title"] = import_file_path_obj.stem
-        state["file_dir"] = r"E:\output" # 创建出目录：测试节点产出物
+        # state["file_dir"] = r"E:\output"
+        state["file_dir"] = os.getenv("FILE_DIR") # 创建输出目录
         # 第六步：返回更新后的工作流状态
-        return state#注意输出限制
+        return state
 
 if __name__ == "__main__":
     # 1. 先把 logging 配好，必须在执行节点之前
