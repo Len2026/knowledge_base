@@ -21,6 +21,20 @@
             border-radius: 12px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.1);
         }
+        .topbar {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 4px;
+        }
+        .home-link {
+            color: #3498db;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .home-link:hover {
+            text-decoration: underline;
+        }
         h1 {
             color: #2c3e50;
             text-align: center;
@@ -173,6 +187,7 @@
 <body>
 
 <div class="container">
+    <div class="topbar"><a class="home-link" href="http://127.0.0.1:8000/">← 首页</a></div>
     <h1>📄 知识库文件导入</h1>
 
     <div class="upload-area" id="dropZone" onclick="document.getElementById('fileInput').click()">
